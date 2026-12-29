@@ -60,6 +60,26 @@ preencher `AUTH_GRUPO` no `deploy/.env` e tambem amarrar a politica no Authentik
 No navegador, logar e abrir `/api/diagnostico`: ele mostra qual coluna de XML, qual
 expressao de data e qual coluna de DIFAL o painel escolheu contra a db2-api da VPS.
 
+## Retorno do Itau
+
+Depois de importar a remessa no SISPAG, o Itau disponibiliza um arquivo retorno
+(.RET). No painel, "Importar retorno do Itau" le esse arquivo e marca cada guia
+com o que o banco respondeu, pelas ocorrencias nas posicoes 231-240 do segmento O:
+
+| Codigo | Situacao no painel |
+|---|---|
+| 00 | Paga |
+| BD, BE | Agendada |
+| RS | Agendada (risco sacado) |
+| RJ | Devolvida pelo banco |
+| outro | mostrado cru, como "ocorrencia XX nao mapeada" |
+
+Um codigo que o manual nao documenta aqui nunca vira "paga": aparece o codigo
+como veio, para ninguem dar baixa no que o banco nao pagou.
+
+As guias sao ligadas pelo campo "seu numero" (IDPLANILHA-receita). Guia paga ou
+agendada fica travada. Guia devolvida volta a poder entrar numa nova remessa.
+
 ## Atualizar
 
     cd /docker/gnre && git pull && docker compose -f deploy/docker-compose.yml up -d --build

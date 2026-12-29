@@ -86,3 +86,19 @@ def salvar_remessa(nome: str, conteudo: str, ids: list[str], resumo: dict) -> di
         tmp.write_text(json.dumps(todos_, ensure_ascii=False, indent=1), "utf-8")
         tmp.replace(_arq)
     return resumo
+
+
+def registrar_pagamentos(mapa: dict[str, dict]) -> int:
+    """mapa = {ident: registro do retorno}. Guarda o ultimo e o historico."""
+    with _lock:
+        todos_ = _load()
+        n = 0
+        for ident, info in mapa.items():
+            if ident in todos_:
+                todos_[ident]["pagamento"] = info
+                todos_[ident].setdefault("pagamentos", []).append(info)
+                n += 1
+        tmp = _arq.with_suffix(".tmp")
+        tmp.write_text(json.dumps(todos_, ensure_ascii=False, indent=1), "utf-8")
+        tmp.replace(_arq)
+    return n

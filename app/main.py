@@ -2,14 +2,14 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from . import auth
 from . import brasilnfe as bn
 from . import config as cfg
-from . import db2, itau, nfe, store
+from . import db2, itau, nfe, retorno as ret, store
 
 TZ = ZoneInfo("America/Sao_Paulo")
 app = FastAPI(title="Painel GNRE", dependencies=[Depends(auth.exigir_login)])
@@ -199,7 +199,8 @@ def remessa(body: RemessaReq):
     for ident in body.ids:
         g = store.get(ident)
         try:
-            if g and g.get("em_remessa") and not body.refazer:
+            devolvida = (g or {}).get("pagamento", {}).get("situacao") == "devolvida"
+            if g and g.get("em_remessa") and not body.refazer and not devolvida:
                 raise itau.RemessaError(f"ja esta na remessa {g['em_remessa']}")
             itau.checar(g, dia)
             grupo = g["nota"].get("grupo") or grupo_de(int(g["nota"].get("idempresa") or 0))
@@ -240,6 +241,36 @@ def baixar_remessa(nome: str):
     if not p.exists():
         raise HTTPException(404, "remessa nao encontrada")
     return FileResponse(p, media_type="text/plain", filename=p.name)
+
+
+@app.post("/api/retorno")
+async def importar_retorno(arquivo: UploadFile = File(...)):
+    """Le o arquivo retorno do Itau e marca em cada guia o que o banco respondeu."""
+    try:
+        dados = ret.ler(await arquivo.read())
+    except ret.RetornoError as e:
+        raise HTTPException(400, str(e))
+    guias = store.todos()
+    casados, soltos = ret.casar(dados["registros"], guias, dados["conta"]["conta"])
+    agora = datetime.now(TZ).isoformat(timespec="seconds")
+    store.registrar_pagamentos({
+        i: {**r, "arquivo": arquivo.filename, "importado_em": agora} for i, r in casados.items()
+    })
+    por_situacao: dict[str, dict] = {}
+    for r in dados["registros"]:
+        d = por_situacao.setdefault(r["situacao"], {"qtd": 0, "total": 0.0})
+        d["qtd"] += 1
+        d["total"] = round(d["total"] + r["valor"], 2)
+    return {
+        "arquivo": arquivo.filename, "conta": dados["conta"],
+        "registros": len(dados["registros"]), "casados": len(casados),
+        "por_situacao": por_situacao,
+        "nao_encontrados": [{"seu_numero": r["seu_numero"], "descricao": r["descricao"],
+                             "valor": r["valor"], "mensagem": r["mensagem"]} for r in soltos],
+        "detalhes": [{"id": i, **{k: r[k] for k in ("situacao", "mensagem", "valor", "valor_pago",
+                                                     "data_pagamento", "nosso_numero")}}
+                     for i, r in casados.items()],
+    }
 
 
 @app.get("/api/pdf/{ident}")

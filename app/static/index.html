@@ -137,6 +137,7 @@
   }
   .acoes .conta { display:flex; align-items:center; gap:6px; margin-left:auto; }
   .acoes .sel-info { font-weight:500; }
+  #retorno { margin-top:12px; border:1px solid #CBD5E0; background:#F4F6F8; border-radius:3px; padding:11px 13px; }
   #remessa { margin-top:12px; border:1px solid #BFD3EE; background:#EDF3FC; border-radius:3px; padding:11px 13px; }
   #remessa.teste { border-color:#EDBFB9; background:var(--rej-bg); }
   #remessa .arq { margin-top:7px; }
@@ -168,6 +169,8 @@
       <button type="button" data-dias="29" aria-pressed="false">30 dias</button>
     </span>
     <button type="button" class="pri" id="btAtualizar">Atualizar</button>
+    <button type="button" id="btRetorno">Importar retorno do Itaú</button>
+    <input type="file" id="arqRetorno" accept=".RET,.ret,.txt" hidden>
   </div>
 </header>
 
@@ -175,6 +178,7 @@
   <div class="erro" id="erro" hidden></div>
   <div class="aviso" id="avisos" hidden></div>
   <div id="remessa" hidden></div>
+  <div id="retorno" hidden></div>
   <section class="resumo" id="resumo" aria-label="Situação das guias"></section>
   <section class="dias" id="dias" aria-label="Dias do período"></section>
   <section class="razao">
@@ -205,14 +209,19 @@ const iso = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTim
 const dmy = s => String(s).slice(0,10).split('-').reverse().join('/');
 const SEMANA = ['dom','seg','ter','qua','qui','sex','sáb'];
 
+// Cor por significado: ambar falta fazer, cinza esperando, azul a caminho,
+// verde concluido, vermelho problema.
 const ESTADOS = {
   a_gerar:     { rotulo:'A gerar',     cls:'ger' },
   processando: { rotulo:'Processando', cls:'prc' },
-  gerada:      { rotulo:'Gerada',      cls:'ok'  },
+  gerada:      { rotulo:'Gerada',      cls:'rem' },
   em_remessa:  { rotulo:'Em remessa',  cls:'rem' },
+  agendada:    { rotulo:'Agendada',    cls:'rem' },
+  paga:        { rotulo:'Paga',        cls:'ok'  },
   rejeitada:   { rotulo:'Rejeitada',   cls:'rej' },
+  devolvida:   { rotulo:'Devolvida',   cls:'rej' },
 };
-const ORDEM = ['a_gerar','processando','gerada','em_remessa','rejeitada'];
+const ORDEM = ['a_gerar','processando','gerada','em_remessa','agendada','paga','rejeitada','devolvida'];
 
 // valor que vale agora: a guia deste ambiente, senao o apurado na nota
 const valorDe = i => estado(i) === 'a_gerar' ? i.total : (i.guia?.resposta?.Valor ?? i.total);
@@ -224,11 +233,13 @@ function estado(i) {
   if (!g) return 'a_gerar';
   if (outroAmbiente(i)) return 'a_gerar';   // guia de outro ambiente nao serve; precisa gerar de novo
   if (g.situacao === 'processando') return 'processando';
-  if (g.situacao === 'gerada') return g.em_remessa ? 'em_remessa' : 'gerada';
-  return 'rejeitada';
+  if (g.situacao !== 'gerada') return 'rejeitada';
+  const pg = g.pagamento;                       // resposta do banco, do arquivo retorno
+  if (pg && ['paga','agendada','devolvida'].includes(pg.situacao)) return pg.situacao;
+  return g.em_remessa ? 'em_remessa' : 'gerada';
 }
 const podeGerar = i => ['a_gerar','rejeitada'].includes(estado(i));
-const podePagar = i => estado(i) === 'gerada';
+const podePagar = i => ['gerada','devolvida'].includes(estado(i));   // devolvida volta para nova remessa
 const selecionavel = i => podeGerar(i) || podePagar(i);
 const visivel = i => (!filtroEstado || estado(i) === filtroEstado) && (!filtroDia || i.dia === filtroDia);
 
@@ -287,7 +298,13 @@ function renderDias() {
 function celulaSituacao(i) {
   const k = estado(i), e = ESTADOS[k], g = i.guia, r = g?.resposta || {};
   let h = `<span class="pill p-${e.cls}">${e.rotulo}</span>`;
-  if (k === 'gerada' || k === 'em_remessa') {
+  const pg = g?.pagamento;
+  if (pg && ['paga','agendada','devolvida'].includes(pg.situacao)) {
+    if (pg.situacao === 'paga') h += ` <span class="sub">${brl(pg.valor_pago)}${pg.data_pagamento ? ' em ' + dmy(pg.data_pagamento) : ''}</span>`;
+    else if (pg.situacao === 'agendada' && pg.data_pagamento) h += ` <span class="sub">para ${dmy(pg.data_pagamento)}</span>`;
+    h += `<div class="${pg.situacao === 'devolvida' ? 'motivo' : 'sub'}">${esc(pg.mensagem)}</div>`;
+  }
+  if (k === 'gerada' || k === 'em_remessa' || k === 'agendada' || k === 'paga' || k === 'devolvida') {
     if (r.DataVencimento) h += ` <span class="sub">vence ${dmy(r.DataVencimento)}</span>`;
     const acoes = [];
     if (r.LinhaDigitavel) acoes.push(`<button type="button" class="texto" data-copy="${esc(r.LinhaDigitavel)}">copiar linha digitável</button>`);
@@ -449,6 +466,35 @@ function renderRemessa(r) {
 
 /* ---------- eventos ---------- */
 $('btAtualizar').onclick = analisar;
+$('btRetorno').onclick = () => $('arqRetorno').click();
+$('arqRetorno').onchange = async e => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  erro(''); $('btRetorno').disabled = true; $('btRetorno').textContent = 'lendo…';
+  try {
+    const fd = new FormData(); fd.append('arquivo', arq);
+    const res = await fetch('/api/retorno', { method:'POST', body:fd });
+    const r = await res.json();
+    if (!res.ok) throw new Error(r.detail || `Erro ${res.status}`);
+    for (const d of r.detalhes) {
+      const i = itens.find(x => x.id === d.id);
+      if (i && i.guia) { i.guia.pagamento = d; i.sel = false; }
+    }
+    const linhas = ORDEM.filter(k => r.por_situacao[k])
+      .map(k => `${r.por_situacao[k].qtd} ${ESTADOS[k].rotulo.toLowerCase()} (${brl(r.por_situacao[k].total)})`);
+    for (const [k, v] of Object.entries(r.por_situacao))
+      if (!ESTADOS[k]) linhas.push(`${v.qtd} sem situação reconhecida (${brl(v.total)})`);
+    let h = `<b>${esc(r.arquivo)}</b> &nbsp; ag ${esc(r.conta.agencia)} / ${esc(r.conta.conta)}-${esc(r.conta.dac)}
+             &nbsp; ${r.registros} registro${r.registros > 1 ? 's' : ''}, ${r.casados} ligado${r.casados > 1 ? 's' : ''} a guias do painel
+             <div class="sub">${esc(linhas.join(' · '))}</div>`;
+    if (r.nao_encontrados.length) h += `<div class="warn">Sem guia correspondente: ` +
+      r.nao_encontrados.map(x => `${esc(x.seu_numero || x.descricao)} (${brl(x.valor)})`).join('; ') + `</div>`;
+    $('retorno').innerHTML = h; $('retorno').hidden = false;
+    render();
+  } catch (err) { erro(err.message); }
+  $('btRetorno').disabled = false; $('btRetorno').textContent = 'Importar retorno do Itaú';
+  e.target.value = '';
+};
 $('grupo').onchange = () => { contasCache = { grupo:null, lista:null }; analisar(); };
 document.querySelectorAll('.atalhos button').forEach(b => {
   b.onclick = () => {
