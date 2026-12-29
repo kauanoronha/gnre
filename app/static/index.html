@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GNRE</title>
+<style>
+  :root {
+    --paper:#EDEFF2; --surface:#FFFFFF; --ink:#161A1E; --mut:#5E6873;
+    --line:#D7DBE1; --hair:#E7EAEE; --focus:#1B4F9C;
+    --ger:#8A5A00; --ger-bg:#FDF0D5;
+    --prc:#4A5563; --prc-bg:#E8EBEF;
+    --ok:#0F6B3F;  --ok-bg:#DEF2E6;
+    --rem:#1B4F9C; --rem-bg:#E1EBF8;
+    --rej:#A52A1E; --rej-bg:#FBE4E1;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; }
+  body {
+    background:var(--paper); color:var(--ink); padding-bottom:88px;
+    font:400 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric:tabular-nums;
+  }
+  .num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+  :focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+  /* ---- barra superior ---- */
+  header { background:var(--surface); border-bottom:1px solid var(--line); }
+  .topo { display:flex; align-items:baseline; gap:12px; padding:12px 20px 0; }
+  h1 { margin:0; font-size:16px; font-weight:600; letter-spacing:.01em; }
+  .amb { font-size:12px; color:var(--ger); background:var(--ger-bg); padding:2px 8px; border-radius:3px; }
+  .amb.prod { color:var(--rej); background:var(--rej-bg); }
+  .lido { margin-left:auto; font-size:12px; color:var(--mut); }
+  .eu { font-size:12px; color:var(--mut); display:flex; align-items:center; gap:6px; }
+  .eu a { color:var(--focus); }
+  .ctrl { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 20px 12px; }
+  select, input[type=date] {
+    font:inherit; color:inherit; background:var(--surface);
+    border:1px solid var(--line); border-radius:3px; padding:5px 8px;
+  }
+  .lbl { font-size:12px; color:var(--mut); }
+  button {
+    font:inherit; color:inherit; background:var(--surface); cursor:pointer;
+    border:1px solid var(--line); border-radius:3px; padding:5px 11px;
+  }
+  button:hover:not(:disabled) { background:#F6F7F9; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.pri { background:var(--ink); border-color:var(--ink); color:#fff; font-weight:500; }
+  button.pri:hover:not(:disabled) { background:#2A3038; }
+  button.texto { border:0; background:none; padding:2px 5px; color:var(--mut); font-size:12px; }
+  button.texto:hover { background:#EDEFF2; color:var(--ink); }
+  .atalhos { display:flex; }
+  .atalhos button { border-radius:0; border-right-width:0; padding:5px 10px; color:var(--mut); }
+  .atalhos button:first-child { border-radius:3px 0 0 3px; }
+  .atalhos button:last-child { border-radius:0 3px 3px 0; border-right-width:1px; }
+  .atalhos button[aria-pressed=true] { background:#E4E7EC; color:var(--ink); font-weight:500; }
+
+  main { padding:16px 20px 0; }
+  .aviso, .erro {
+    border:1px solid; border-radius:3px; padding:9px 12px; margin-bottom:12px; font-size:12px;
+  }
+  .aviso { border-color:#E8D9A8; background:var(--ger-bg); color:var(--ger); }
+  .erro { border-color:#EDBFB9; background:var(--rej-bg); color:var(--rej); white-space:pre-wrap; }
+  .aviso ul { margin:4px 0 0; padding-left:18px; }
+
+  /* ---- tira de resumo ---- */
+  .resumo { display:flex; background:var(--surface); border:1px solid var(--line); border-radius:3px; overflow:hidden; }
+  .resumo button {
+    flex:1; border:0; border-right:1px solid var(--hair); border-top:3px solid transparent;
+    border-radius:0; text-align:left; padding:10px 14px 12px; background:var(--surface);
+  }
+  .resumo button:last-child { border-right:0; }
+  .resumo button[aria-pressed=true] { background:#F7F8FA; }
+  .resumo .r-lbl { font-size:12px; color:var(--mut); }
+  .resumo .r-qtd { font-size:22px; font-weight:600; line-height:1.2; margin-top:2px; }
+  .resumo .r-val { font-size:12px; color:var(--mut); min-height:17px; }
+  .resumo .zero .r-qtd, .resumo .zero .r-lbl { color:#9AA3AE; }
+  .resumo .ger[aria-pressed=true] { border-top-color:var(--ger); }
+  .resumo .prc[aria-pressed=true] { border-top-color:var(--prc); }
+  .resumo .ok[aria-pressed=true]  { border-top-color:var(--ok); }
+  .resumo .rem[aria-pressed=true] { border-top-color:var(--rem); }
+  .resumo .rej[aria-pressed=true] { border-top-color:var(--rej); }
+
+  /* ---- faixa de dias ---- */
+  .dias { display:flex; overflow-x:auto; margin-top:12px; background:var(--surface);
+          border:1px solid var(--line); border-radius:3px; }
+  .dia-cel {
+    flex:1 0 76px; border:0; border-right:1px solid var(--hair); border-radius:0;
+    padding:8px 6px 7px; text-align:center; background:var(--surface);
+  }
+  .dia-cel:last-child { border-right:0; }
+  .dia-cel[aria-pressed=true] { background:#F7F8FA; box-shadow:inset 0 -3px 0 var(--ink); }
+  .dia-cel .d-sem { font-size:11px; color:var(--mut); }
+  .dia-cel .d-num { font-size:15px; font-weight:600; margin:1px 0 4px; }
+  .dia-cel.vazio .d-num { color:#B4BBC4; font-weight:400; }
+  .dia-cel.feito .d-num { color:var(--ok); }
+  .dia-cel.hoje .d-sem { color:var(--ink); font-weight:600; }
+  .regua { display:flex; height:3px; gap:1px; }
+  .regua span { display:block; }
+  .regua .vazia { flex:1; background:var(--hair); }
+  .s-ger { background:var(--ger); } .s-prc { background:var(--prc); }
+  .s-ok  { background:var(--ok); }  .s-rem { background:var(--rem); } .s-rej { background:var(--rej); }
+
+  /* ---- razao ---- */
+  .razao { margin-top:12px; background:var(--surface); border:1px solid var(--line); border-radius:3px; }
+  table { border-collapse:collapse; width:100%; }
+  thead th {
+    font-size:12px; font-weight:400; color:var(--mut); text-align:left;
+    padding:7px 10px; border-bottom:1px solid var(--line); background:var(--surface);
+    position:sticky; top:0; z-index:2;
+  }
+  tbody td { padding:7px 10px; border-bottom:1px solid var(--hair); vertical-align:top; }
+  tbody tr:last-child td { border-bottom:0; }
+  tr.banda td {
+    background:#F4F6F8; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    font-weight:600; padding:6px 10px;
+  }
+  tr.banda .b-meta { font-weight:400; color:var(--mut); }
+  .sub { color:var(--mut); font-size:12px; }
+  .pill { display:inline-block; font-size:12px; padding:1px 7px; border-radius:3px; white-space:nowrap; }
+  .p-ger { color:var(--ger); background:var(--ger-bg); } .p-prc { color:var(--prc); background:var(--prc-bg); }
+  .p-ok  { color:var(--ok);  background:var(--ok-bg); }  .p-rem { color:var(--rem); background:var(--rem-bg); }
+  .p-rej { color:var(--rej); background:var(--rej-bg); }
+  .motivo { color:var(--rej); font-size:12px; margin-top:3px; }
+  .nota { color:var(--ger); font-size:12px; margin-top:3px; }
+  .linha-acoes { display:flex; flex-wrap:wrap; gap:0 2px; margin:2px 0 0 -5px; }
+  .vazio-msg { padding:48px 20px; text-align:center; color:var(--mut); }
+  .vazio-msg b { display:block; color:var(--ink); font-weight:500; margin-bottom:4px; }
+
+  /* ---- barra de acoes ---- */
+  .acoes {
+    position:fixed; left:0; right:0; bottom:0; background:var(--surface);
+    border-top:1px solid var(--line); box-shadow:0 -2px 10px rgba(22,26,30,.08);
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:11px 20px;
+  }
+  .acoes .conta { display:flex; align-items:center; gap:6px; margin-left:auto; }
+  .acoes .sel-info { font-weight:500; }
+  #remessa { margin-top:12px; border:1px solid #BFD3EE; background:#EDF3FC; border-radius:3px; padding:11px 13px; }
+  #remessa.teste { border-color:#EDBFB9; background:var(--rej-bg); }
+  #remessa .arq { margin-top:7px; }
+  @media (max-width:900px) {
+    .razao { overflow-x:auto; }
+    table { min-width:880px; }
+    thead th { position:static; }
+    .resumo { flex-wrap:wrap; }
+    .resumo button { flex:1 0 33%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <h1>GNRE</h1>
+    <span class="amb" id="amb" hidden></span>
+    <span class="lido" id="lido"></span>
+    <span class="eu" id="eu"></span>
+  </div>
+  <div class="ctrl">
+    <select id="grupo" aria-label="Grupo de empresas"></select>
+    <input type="date" id="de" aria-label="Primeiro dia">
+    <span class="lbl">até</span>
+    <input type="date" id="ate" aria-label="Último dia">
+    <span class="atalhos">
+      <button type="button" data-dias="0" aria-pressed="true">hoje</button>
+      <button type="button" data-dias="6" aria-pressed="false">7 dias</button>
+      <button type="button" data-dias="29" aria-pressed="false">30 dias</button>
+    </span>
+    <button type="button" class="pri" id="btAtualizar">Atualizar</button>
+  </div>
+</header>
+
+<main>
+  <div class="erro" id="erro" hidden></div>
+  <div class="aviso" id="avisos" hidden></div>
+  <div id="remessa" hidden></div>
+  <section class="resumo" id="resumo" aria-label="Situação das guias"></section>
+  <section class="dias" id="dias" aria-label="Dias do período"></section>
+  <section class="razao">
+    <table>
+      <thead><tr>
+        <th style="width:28px"><input type="checkbox" id="todos" aria-label="Selecionar tudo"></th>
+        <th style="width:110px">NF-e</th>
+        <th>Destinatário</th>
+        <th style="width:40px">UF</th>
+        <th style="width:110px">Tipo</th>
+        <th style="width:90px" class="num">Imposto</th>
+        <th style="width:80px" class="num">FCP</th>
+        <th style="width:90px" class="num">Total</th>
+        <th style="width:310px">Situação</th>
+      </tr></thead>
+      <tbody id="corpo"></tbody>
+    </table>
+  </section>
+</main>
+
+<div class="acoes" id="acoes" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const iso = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
+const dmy = s => String(s).slice(0,10).split('-').reverse().join('/');
+const SEMANA = ['dom','seg','ter','qua','qui','sex','sáb'];
+
+const ESTADOS = {
+  a_gerar:     { rotulo:'A gerar',     cls:'ger' },
+  processando: { rotulo:'Processando', cls:'prc' },
+  gerada:      { rotulo:'Gerada',      cls:'ok'  },
+  em_remessa:  { rotulo:'Em remessa',  cls:'rem' },
+  rejeitada:   { rotulo:'Rejeitada',   cls:'rej' },
+};
+const ORDEM = ['a_gerar','processando','gerada','em_remessa','rejeitada'];
+
+function estado(i) {
+  const g = i.guia;
+  if (!g) return 'a_gerar';
+  if (g.situacao === 'processando') return 'processando';
+  if (g.situacao === 'gerada') return g.em_remessa ? 'em_remessa' : 'gerada';
+  return 'rejeitada';
+}
+const podeGerar = i => ['a_gerar','rejeitada'].includes(estado(i));
+const podePagar = i => estado(i) === 'gerada';
+const selecionavel = i => podeGerar(i) || podePagar(i);
+const visivel = i => (!filtroEstado || estado(i) === filtroEstado) && (!filtroDia || i.dia === filtroDia);
+
+let itens = [], periodo = { de:'', ate:'' }, filtroEstado = null, filtroDia = null, timer = null;
+
+async function api(rota, body) {
+  const r = await fetch(rota, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || `Erro ${r.status}`);
+  return j;
+}
+function erro(msg) { $('erro').hidden = !msg; $('erro').textContent = msg || ''; }
+
+/* ---------- resumo ---------- */
+function renderResumo() {
+  $('resumo').innerHTML = ORDEM.map(k => {
+    const e = ESTADOS[k], lista = itens.filter(i => estado(i) === k);
+    const soma = lista.reduce((s,i) => s + (i.guia?.resposta?.Valor ?? i.total), 0);
+    return `<button type="button" class="${e.cls}${lista.length ? '' : ' zero'}" data-estado="${k}"
+              aria-pressed="${filtroEstado === k}">
+      <div class="r-lbl">${e.rotulo}</div>
+      <div class="r-qtd">${lista.length}</div>
+      <div class="r-val">${lista.length ? brl(soma) : ''}</div>
+    </button>`;
+  }).join('');
+}
+
+/* ---------- faixa de dias ---------- */
+function listaDias() {
+  const out = [];
+  for (let d = new Date(periodo.de + 'T12:00'); iso(d) <= periodo.ate; d.setDate(d.getDate() + 1)) out.push(iso(d));
+  return out;
+}
+function renderDias() {
+  const hoje = iso(new Date());
+  $('dias').innerHTML = listaDias().map(dia => {
+    const doDia = itens.filter(i => i.dia === dia);
+    const falta = doDia.filter(i => podeGerar(i) || podePagar(i)).length;
+    const cls = !doDia.length ? 'vazio' : (falta ? '' : 'feito');
+    const marca = !doDia.length ? '—' : (falta || '✓');
+    const regua = doDia.length
+      ? ORDEM.map(k => { const n = doDia.filter(i => estado(i) === k).length;
+          return n ? `<span class="s-${ESTADOS[k].cls}" style="flex:${n}"></span>` : ''; }).join('')
+      : '<span class="vazia"></span>';
+    const [, m, d] = dia.split('-');
+    return `<button type="button" class="dia-cel ${cls}${dia === hoje ? ' hoje' : ''}" data-dia="${dia}"
+              aria-pressed="${filtroDia === dia}" title="${d}/${m}">
+      <div class="d-sem">${SEMANA[new Date(dia + 'T12:00').getDay()]} ${d}/${m}</div>
+      <div class="d-num">${marca}</div>
+      <div class="regua">${regua}</div>
+    </button>`;
+  }).join('');
+}
+
+/* ---------- linhas ---------- */
+function celulaSituacao(i) {
+  const k = estado(i), e = ESTADOS[k], g = i.guia, r = g?.resposta || {};
+  let h = `<span class="pill p-${e.cls}">${e.rotulo}</span>`;
+  if (k === 'gerada' || k === 'em_remessa') {
+    if (r.DataVencimento) h += ` <span class="sub">vence ${dmy(r.DataVencimento)}</span>`;
+    const acoes = [];
+    if (r.LinhaDigitavel) acoes.push(`<button type="button" class="texto" data-copy="${esc(r.LinhaDigitavel)}">copiar linha digitável</button>`);
+    if (r.PixCopiaECola) acoes.push(`<button type="button" class="texto" data-copy="${esc(r.PixCopiaECola)}">copiar pix</button>`);
+    if (g.tem_pdf) acoes.push(`<a href="/api/pdf/${encodeURIComponent(i.id)}" target="_blank"><button type="button" class="texto">pdf</button></a>`);
+    if (g.em_remessa) acoes.push(`<a href="/api/remessa/${encodeURIComponent(g.em_remessa)}" download><button type="button" class="texto">arquivo</button></a>`);
+    if (acoes.length) h += `<div class="linha-acoes">${acoes.join('')}</div>`;
+  } else if (g?.mensagem) {
+    h += `<div class="${k === 'rejeitada' ? 'motivo' : 'sub'}">${esc(g.mensagem)}</div>`;
+  }
+  (i.avisos || []).forEach(a => { h += `<div class="nota">${esc(a)}</div>`; });
+  return h;
+}
+
+function renderTabela() {
+  const lista = itens.filter(visivel);
+  if (!lista.length) {
+    const msg = itens.length
+      ? ['Nada neste filtro.', 'Clique de novo no filtro para ver tudo.']
+      : ['Nenhuma NF-e com GNRE no período.', 'As notas lidas não têm DIFAL nem ICMS-ST interestadual.'];
+    $('corpo').innerHTML = `<tr><td colspan="9"><div class="vazio-msg"><b>${msg[0]}</b>${msg[1]}</div></td></tr>`;
+    return;
+  }
+  const dias = [...new Set(lista.map(i => i.dia))].sort().reverse();
+  $('corpo').innerHTML = dias.map(dia => {
+    const doDia = lista.filter(i => i.dia === dia);
+    const soma = doDia.reduce((s,i) => s + i.total, 0);
+    const [a, m, d] = dia.split('-');
+    const banda = `<tr class="banda"><td colspan="5">${SEMANA[new Date(dia + 'T12:00').getDay()]} ${d}/${m}/${a}
+        <span class="b-meta">&nbsp; ${doDia.length} ${doDia.length > 1 ? 'notas' : 'nota'}</span></td>
+      <td colspan="4" class="num">${brl(soma)}</td></tr>`;
+    return banda + doDia.map(i => `<tr>
+      <td><input type="checkbox" class="sel" value="${esc(i.id)}" aria-label="Selecionar NF ${esc(i.numero)}"
+            ${selecionavel(i) ? '' : 'disabled'} ${i.sel && selecionavel(i) ? 'checked' : ''}></td>
+      <td><b>${esc(i.numero)}</b>/${esc(i.serie)}<div class="sub">planilha ${i.idplanilha}</div></td>
+      <td>${esc(i.dest_nome)}<div class="sub">${esc(i.dest_doc)}</div></td>
+      <td>${esc(i.uf)}</td>
+      <td>${esc(i.tipo)}<div class="sub">receita ${esc(i.receita)}</div></td>
+      <td class="num">${brl(i.valor)}</td>
+      <td class="num">${i.fcp ? brl(i.fcp) : '<span class="sub">—</span>'}</td>
+      <td class="num"><b>${brl(i.total)}</b></td>
+      <td>${celulaSituacao(i)}</td>
+    </tr>`).join('');
+  }).join('');
+}
+
+/* ---------- barra de acoes ---------- */
+function renderAcoes() {
+  const ger = itens.filter(i => i.sel && podeGerar(i));
+  const pag = itens.filter(i => i.sel && podePagar(i));
+  const n = ger.length + pag.length;
+  $('acoes').hidden = !n;
+  const vis = itens.filter(i => visivel(i) && selecionavel(i));
+  $('todos').checked = vis.length > 0 && vis.every(i => i.sel);
+  if (!n) return;
+  const soma = ger.reduce((s,i) => s + i.total, 0) + pag.reduce((s,i) => s + i.guia.resposta.Valor, 0);
+  let h = `<span class="sel-info">${n} ${n > 1 ? 'selecionadas' : 'selecionada'}, ${brl(soma)}</span>
+           <button type="button" class="texto" id="btLimpar">limpar seleção</button>`;
+  if (ger.length) {
+    h += `<button type="button" class="pri" id="btGerar">Gerar ${ger.length} GNRE (${brl(ger.reduce((s,i) => s + i.total, 0))})</button>`;
+  }
+  if (pag.length) {
+    h += `<span class="conta">
+        <span class="lbl">pagar em</span><input type="date" id="dtPgto" value="${$('dtPgto')?.value || iso(new Date())}">
+        <select id="conta" aria-label="Conta debitada"></select>
+        <button type="button" class="pri" id="btRemessa">Gerar remessa (${brl(pag.reduce((s,i) => s + i.guia.resposta.Valor, 0))})</button>
+      </span>`;
+  }
+  $('acoes').innerHTML = h;
+  if (pag.length) carregaContas();
+}
+
+function render() { renderResumo(); renderDias(); renderTabela(); renderAcoes(); }
+
+function marcaAtalho() {
+  const hoje = iso(new Date());
+  document.querySelectorAll('.atalhos button').forEach(b => {
+    const d = new Date(); d.setDate(d.getDate() - Number(b.dataset.dias));
+    b.setAttribute('aria-pressed', String(periodo.ate === hoje && periodo.de === iso(d)));
+  });
+}
+
+/* ---------- contas ---------- */
+let contasCache = { grupo:null, lista:null };
+async function carregaContas() {
+  const sel = $('conta'), g = $('grupo').value;
+  if (!sel) return;
+  if (contasCache.grupo === g && contasCache.lista) return pintaContas(contasCache.lista);
+  sel.innerHTML = '<option>carregando…</option>';
+  try {
+    const cs = await (await fetch('/api/contas?grupo=' + encodeURIComponent(g))).json();
+    contasCache = { grupo:g, lista:Array.isArray(cs) ? cs : [] };
+    pintaContas(contasCache.lista);
+  } catch (e) { sel.innerHTML = '<option value="">conta indisponível</option>'; }
+}
+function pintaContas(cs) {
+  const sel = $('conta');
+  if (!sel) return;
+  sel.innerHTML = cs.length
+    ? cs.map(c => `<option value="${c.id}">${esc(c.rotulo)}</option>`).join('')
+    : '<option value="">sem conta cadastrada</option>';
+}
+
+/* ---------- analise ---------- */
+async function analisar() {
+  erro(''); $('btAtualizar').disabled = true; $('lido').textContent = 'consultando o CISS…';
+  try {
+    const r = await api('/api/analisar', { de:$('de').value, ate:$('ate').value, grupo:$('grupo').value || null });
+    periodo = { de:r.de, ate:r.ate };
+    marcaAtalho();
+    itens = r.itens.map(i => ({ ...i, sel:!i.guia }));   // "a gerar" ja vem marcada
+    $('amb').hidden = false;
+    $('amb').textContent = r.ambiente === 1 ? 'produção' : 'homologação';
+    $('amb').classList.toggle('prod', r.ambiente === 1);
+    $('avisos').hidden = !r.avisos.length;
+    $('avisos').innerHTML = r.avisos.length
+      ? `${r.avisos.length > 1 ? 'Avisos da análise' : 'Aviso da análise'}<ul>${r.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '';
+    const hora = new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+    $('lido').textContent = `${r.notas_lidas} NF-e lidas, ${itens.length} com GNRE, às ${hora}`;
+    render(); agendaConsulta();
+  } catch (e) { erro(e.message); $('lido').textContent = ''; }
+  $('btAtualizar').disabled = false;
+}
+
+function aplica(resultados) {
+  for (const r of resultados) {
+    const i = itens.find(x => x.id === r.id);
+    if (i) { i.guia = r.guia; if (!selecionavel(i)) i.sel = false; }
+  }
+  render(); agendaConsulta();
+}
+function agendaConsulta() {
+  clearTimeout(timer);
+  const ids = itens.filter(i => estado(i) === 'processando').map(i => i.id);
+  if (!ids.length) return;
+  timer = setTimeout(async () => {
+    try { aplica((await api('/api/consultar', { ids })).resultados); }
+    catch (e) { erro(e.message); agendaConsulta(); }
+  }, 20000);
+}
+
+function renderRemessa(r) {
+  const el = $('remessa'), teste = r.arquivos.some(a => a.teste);
+  el.classList.toggle('teste', teste);
+  let h = teste ? '<b>Arquivo de teste: contém guia de homologação. Não importe no Itaú.</b><br>' : '';
+  h += `Pagamento em ${dmy(r.data_pagamento)}, ${r.qtd} ${r.qtd > 1 ? 'guias' : 'guia'}, <b>${brl(r.total)}</b>`;
+  h += r.arquivos.map(a => `<div class="arq"><b>${esc(a.arquivo)}</b>
+      <a href="/api/remessa/${encodeURIComponent(a.arquivo)}" download><button type="button">Baixar</button></a>
+      <div class="sub">${esc(a.grupo)} &nbsp; ag ${esc(a.conta.agencia)} / ${esc(a.conta.conta)}-${esc(a.conta.dac)} &nbsp; ${esc(a.conta.nome)} &nbsp; ${a.qtd} ${a.qtd > 1 ? 'guias' : 'guia'} &nbsp; ${brl(a.total)}</div>
+    </div>`).join('');
+  (r.avisos || []).forEach(a => { h += `<div class="motivo">${esc(a)}</div>`; });
+  if (r.recusadas.length) h += `<div class="motivo">Fora da remessa: ${r.recusadas.map(x => `${esc(x.id)} — ${esc(x.motivo)}`).join('; ')}</div>`;
+  el.innerHTML = h; el.hidden = false;
+}
+
+/* ---------- eventos ---------- */
+$('btAtualizar').onclick = analisar;
+$('grupo').onchange = () => { contasCache = { grupo:null, lista:null }; analisar(); };
+document.querySelectorAll('.atalhos button').forEach(b => {
+  b.onclick = () => {
+    const d = new Date(); $('ate').value = iso(d);
+    d.setDate(d.getDate() - Number(b.dataset.dias)); $('de').value = iso(d);
+    analisar();
+  };
+});
+$('resumo').onclick = e => {
+  const b = e.target.closest('[data-estado]'); if (!b) return;
+  filtroEstado = filtroEstado === b.dataset.estado ? null : b.dataset.estado; render();
+};
+$('dias').onclick = e => {
+  const b = e.target.closest('[data-dia]'); if (!b) return;
+  filtroDia = filtroDia === b.dataset.dia ? null : b.dataset.dia; render();
+};
+$('corpo').onchange = e => {
+  if (!e.target.classList.contains('sel')) return;
+  itens.find(i => i.id === e.target.value).sel = e.target.checked;
+  renderResumo(); renderAcoes();
+};
+$('corpo').onclick = async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  await navigator.clipboard.writeText(b.dataset.copy);
+  const t = b.textContent; b.textContent = 'copiado'; setTimeout(() => { b.textContent = t; }, 1200);
+};
+$('todos').onchange = e => {
+  itens.filter(visivel).forEach(i => { if (selecionavel(i)) i.sel = e.target.checked; });
+  render();
+};
+$('acoes').onclick = async e => {
+  const alvo = e.target.closest('button'); if (!alvo) return;
+
+  if (alvo.id === 'btLimpar') { itens.forEach(i => { i.sel = false; }); render(); return; }
+
+  if (alvo.id === 'btGerar') {
+    const ids = itens.filter(i => i.sel && podeGerar(i)).map(i => i.id);
+    erro(''); alvo.disabled = true; alvo.textContent = 'enviando…';
+    try { aplica((await api('/api/gerar', { ids })).resultados); }
+    catch (err) { erro(err.message); renderAcoes(); }
+    return;
+  }
+
+  if (alvo.id === 'btRemessa') {
+    const ids = itens.filter(i => i.sel && podePagar(i)).map(i => i.id);
+    const contas = {};
+    if ($('conta')?.value) contas[$('grupo').value] = Number($('conta').value);
+    erro(''); alvo.disabled = true; alvo.textContent = 'montando…';
+    try {
+      const r = await api('/api/remessa', { ids, data_pagamento:$('dtPgto').value, contas });
+      for (const a of r.arquivos) for (const id of a.ids) {
+        const i = itens.find(x => x.id === id);
+        if (i) { i.guia.em_remessa = a.arquivo; i.sel = false; }
+      }
+      renderRemessa(r); render();
+    } catch (err) { erro(err.message); renderAcoes(); }
+  }
+};
+
+/* ---------- abertura: hoje, ja analisado ---------- */
+async function carregaUsuario() {
+  try {
+    const u = await (await fetch('/api/eu')).json();
+    if (!u.login) return;
+    $('eu').innerHTML = `${esc(u.nome)}${u.sair_url ? ` · <a href="${esc(u.sair_url)}">sair</a>` : ''}`;
+  } catch (e) { /* sem login configurado */ }
+}
+
+(async () => {
+  $('de').value = $('ate').value = iso(new Date());
+  carregaUsuario();
+  try {
+    const gs = await (await fetch('/api/grupos')).json();
+    $('grupo').innerHTML = gs.map(g => `<option value="${esc(g.nome)}">${esc(g.nome)}</option>`).join('');
+  } catch (e) { $('grupo').innerHTML = '<option value="">todas</option>'; }
+  analisar();
+})();
+</script>
+</body>
+</html>

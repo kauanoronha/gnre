@@ -1,0 +1,15 @@
+# Desenvolvimento local, sem Traefik e sem login. Na VPS use deploy/docker-compose.yml.
+services:
+  painel:
+    build: .
+    image: gnre-painel
+    env_file: .env
+    environment:
+      TZ: America/Sao_Paulo
+    restart: unless-stopped
+    volumes:
+      - ./data:/srv/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8010:8010"

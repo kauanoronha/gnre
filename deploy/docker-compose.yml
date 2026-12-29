@@ -1,0 +1,49 @@
+# Producao na VPS: painel em https://${GNRE_HOST} atras do Traefik + Authentik.
+# Usa a db2-api que ja roda na VPS, na mesma rede do Traefik.
+# Na VPS, com o repositorio em /docker/gnre e o deploy/.env preenchido:
+#   cd /docker/gnre && git pull && docker compose -f deploy/docker-compose.yml up -d --build
+name: gnre
+
+services:
+  painel:
+    build: { context: .. }
+    image: gnre-painel
+    env_file: .env
+    environment:
+      TZ: America/Sao_Paulo
+    restart: unless-stopped
+    networks: [rede]
+    volumes:
+      - dados:/srv/data          # guias.json, PDFs e remessas
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${REDE_TRAEFIK}
+      - traefik.http.routers.gnre.rule=Host(`${GNRE_HOST}`)
+      - traefik.http.routers.gnre.entrypoints=websecure
+      - traefik.http.routers.gnre.tls.certresolver=mytlschallenge
+      - traefik.http.routers.gnre.middlewares=gnre-authentik,gnre-proxy
+      - traefik.http.services.gnre.loadbalancer.server.port=8010
+      # Forward auth no outpost embutido do Authentik; ele devolve quem entrou e os grupos
+      - traefik.http.middlewares.gnre-authentik.forwardauth.address=${AUTHENTIK_INTERNO}/outpost.goauthentik.io/auth/traefik
+      - traefik.http.middlewares.gnre-authentik.forwardauth.trustForwardHeader=true
+      - traefik.http.middlewares.gnre-authentik.forwardauth.authResponseHeaders=X-authentik-username,X-authentik-groups,X-authentik-email,X-authentik-name,X-authentik-uid
+      # Segredo que so o Traefik conhece: outro container da rede nao se passa pelo proxy
+      - traefik.http.middlewares.gnre-proxy.headers.customrequestheaders.X-Gnre-Proxy=${AUTH_SEGREDO_PROXY}
+      # Caminho do outpost no proprio host (login, callback e sair)
+      - traefik.http.routers.gnre-outpost.rule=Host(`${GNRE_HOST}`) && PathPrefix(`/outpost.goauthentik.io/`)
+      - traefik.http.routers.gnre-outpost.entrypoints=websecure
+      - traefik.http.routers.gnre-outpost.tls.certresolver=mytlschallenge
+      - traefik.http.routers.gnre-outpost.service=authentik@docker
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/api/saude', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  dados:
+
+networks:
+  rede:
+    name: ${REDE_TRAEFIK}
+    external: true

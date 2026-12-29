@@ -1,0 +1,11 @@
+.env
+deploy/.env
+data/
+.venv/
+__pycache__/
+*.pyc
+# saidas e dumps com dados bancarios / estrutura do CISS
+contas.json
+diagnostico.json
+*.REM
+.DS_Store
