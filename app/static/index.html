@@ -214,9 +214,15 @@ const ESTADOS = {
 };
 const ORDEM = ['a_gerar','processando','gerada','em_remessa','rejeitada'];
 
+// valor que vale agora: a guia deste ambiente, senao o apurado na nota
+const valorDe = i => estado(i) === 'a_gerar' ? i.total : (i.guia?.resposta?.Valor ?? i.total);
+
+const outroAmbiente = i => !!(i.guia && ambiente && i.guia.ambiente && i.guia.ambiente !== ambiente);
+
 function estado(i) {
   const g = i.guia;
   if (!g) return 'a_gerar';
+  if (outroAmbiente(i)) return 'a_gerar';   // guia de outro ambiente nao serve; precisa gerar de novo
   if (g.situacao === 'processando') return 'processando';
   if (g.situacao === 'gerada') return g.em_remessa ? 'em_remessa' : 'gerada';
   return 'rejeitada';
@@ -226,7 +232,7 @@ const podePagar = i => estado(i) === 'gerada';
 const selecionavel = i => podeGerar(i) || podePagar(i);
 const visivel = i => (!filtroEstado || estado(i) === filtroEstado) && (!filtroDia || i.dia === filtroDia);
 
-let itens = [], periodo = { de:'', ate:'' }, filtroEstado = null, filtroDia = null, timer = null;
+let itens = [], periodo = { de:'', ate:'' }, filtroEstado = null, filtroDia = null, timer = null, ambiente = null;
 
 async function api(rota, body) {
   const r = await fetch(rota, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
@@ -240,7 +246,7 @@ function erro(msg) { $('erro').hidden = !msg; $('erro').textContent = msg || '';
 function renderResumo() {
   $('resumo').innerHTML = ORDEM.map(k => {
     const e = ESTADOS[k], lista = itens.filter(i => estado(i) === k);
-    const soma = lista.reduce((s,i) => s + (i.guia?.resposta?.Valor ?? i.total), 0);
+    const soma = lista.reduce((s,i) => s + valorDe(i), 0);
     return `<button type="button" class="${e.cls}${lista.length ? '' : ' zero'}" data-estado="${k}"
               aria-pressed="${filtroEstado === k}">
       <div class="r-lbl">${e.rotulo}</div>
@@ -289,6 +295,8 @@ function celulaSituacao(i) {
     if (g.tem_pdf) acoes.push(`<a href="/api/pdf/${encodeURIComponent(i.id)}" target="_blank"><button type="button" class="texto">pdf</button></a>`);
     if (g.em_remessa) acoes.push(`<a href="/api/remessa/${encodeURIComponent(g.em_remessa)}" download><button type="button" class="texto">arquivo</button></a>`);
     if (acoes.length) h += `<div class="linha-acoes">${acoes.join('')}</div>`;
+  } else if (outroAmbiente(i)) {
+    h += `<div class="nota">Existe guia de ${i.guia.ambiente === 1 ? 'produção' : 'homologação'} para esta nota; gere de novo neste ambiente.</div>`;
   } else if (g?.mensagem) {
     h += `<div class="${k === 'rejeitada' ? 'motivo' : 'sub'}">${esc(g.mensagem)}</div>`;
   }
@@ -392,7 +400,9 @@ async function analisar() {
     const r = await api('/api/analisar', { de:$('de').value, ate:$('ate').value, grupo:$('grupo').value || null });
     periodo = { de:r.de, ate:r.ate };
     marcaAtalho();
-    itens = r.itens.map(i => ({ ...i, sel:!i.guia }));   // "a gerar" ja vem marcada
+    ambiente = r.ambiente;
+    itens = r.itens.map(i => ({ ...i, sel:false }));
+    itens.forEach(i => { i.sel = estado(i) === 'a_gerar'; });   // "a gerar" ja vem marcada
     $('amb').hidden = false;
     $('amb').textContent = r.ambiente === 1 ? 'produção' : 'homologação';
     $('amb').classList.toggle('prod', r.ambiente === 1);
