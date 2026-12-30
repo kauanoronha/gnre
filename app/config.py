@@ -73,6 +73,15 @@ ITAU_ENDERECO_RESERVA = {
     "uf": os.getenv("ITAU_UF", ""),
 }
 ITAU_IDBANCO = os.getenv("ITAU_IDBANCO", "341")  # IDBANCO em DBA.CONTA_BANCARIA
+# Segmento do detalhe. "O" (padrao) e o documentado para tributo com codigo de
+# barras. "N" e um teste pedido pelo suporte do Itau: nao existe layout de GNRE
+# no Anexo C nem no FEBRABAN, entao usa o registro de GARE-SP ICMS (tributo 05),
+# que e o mais proximo. Ver deploy/README.md.
+ITAU_SEGMENTO = os.getenv("ITAU_SEGMENTO", "O").strip().upper()
+ITAU_FORMA_PAGAMENTO_N = os.getenv("ITAU_FORMA_PAGAMENTO_N", "22")  # 22 = GARE-SP ICMS
+ITAU_TRIBUTO_N = os.getenv("ITAU_TRIBUTO_N", "05")                  # 05 = GARE-SP ICMS no Anexo C
+ITAU_RECEITA_N = os.getenv("ITAU_RECEITA_N", "")   # vazio = ultimos 4 digitos da receita da GNRE
+ITAU_INSCRICAO_ESTADUAL = os.getenv("ITAU_INSCRICAO_ESTADUAL", "")  # do contribuinte, se o banco exigir
 ITAU_VERSAO_ARQUIVO = os.getenv("ITAU_VERSAO_ARQUIVO", "080")
 ITAU_VERSAO_LOTE = os.getenv("ITAU_VERSAO_LOTE", "030")
 ITAU_TIPO_PAGAMENTO = os.getenv("ITAU_TIPO_PAGAMENTO", "22")   # 22 = tributos

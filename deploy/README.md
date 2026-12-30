@@ -60,6 +60,33 @@ preencher `AUTH_GRUPO` no `deploy/.env` e tambem amarrar a politica no Authentik
 No navegador, logar e abrir `/api/diagnostico`: ele mostra qual coluna de XML, qual
 expressao de data e qual coluna de DIFAL o painel escolheu contra a db2-api da VPS.
 
+## Teste com segmento N
+
+Por padrao o detalhe sai no segmento O, que e o documentado para tributo com
+codigo de barras e que o Itau ja aceitou (retorno SB29126B, ocorrencia BD,
+pagamento agendado). Para o teste pedido pelo suporte do banco:
+
+    ITAU_SEGMENTO=N
+
+Isso troca o detalhe para o segmento N e a forma de pagamento do header de lote
+para 22. Nao existe layout de GNRE no segmento N, nem no Anexo C do manual do
+Itau (que cobre GPS 01, DARF 02, DARF Simples 03, GARE-SP ICMS 05, IPVA 07,
+DPVAT 08 e FGTS 11) nem no padrao FEBRABAN, onde o segmento N e definido como
+"tributos sem codigo de barras". O registro usado e o de GARE-SP ICMS
+(tributo 05), que e o mais proximo de uma guia estadual de ICMS.
+
+Tres limites vem do proprio layout e nenhum preenchimento resolve:
+
+- a receita da GNRE tem 6 digitos (100102) e o campo tem 4, entao vai truncada;
+- nao ha campo de UF favorecida, entao uma GNRE de outro estado nao se identifica;
+- o codigo de barras nao e transmitido, porque o segmento N e justamente o dos
+  tributos sem codigo de barras.
+
+Ajustes: ITAU_TRIBUTO_N (05), ITAU_FORMA_PAGAMENTO_N (22), ITAU_RECEITA_N
+(vazio = ultimos 4 digitos) e ITAU_INSCRICAO_ESTADUAL.
+
+Para voltar ao que funciona: ITAU_SEGMENTO=O.
+
 ## Retorno do Itau
 
 Depois de importar a remessa no SISPAG, o Itau disponibiliza um arquivo retorno
