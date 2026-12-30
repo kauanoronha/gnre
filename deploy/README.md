@@ -60,6 +60,31 @@ preencher `AUTH_GRUPO` no `deploy/.env` e tambem amarrar a politica no Authentik
 No navegador, logar e abrir `/api/diagnostico`: ele mostra qual coluna de XML, qual
 expressao de data e qual coluna de DIFAL o painel escolheu contra a db2-api da VPS.
 
+## Bancos
+
+A conta escolhida decide o layout. Aparecem para escolha as contas correntes
+ativas dos bancos de REMESSA_BANCOS (padrao 341 e 748) em DBA.CONTA_BANCARIA,
+dentro do grupo analisado.
+
+| | Itau (341) | Sicredi (748) |
+|---|---|---|
+| Tipo de servico | 22 | 22 |
+| Forma de lancamento | 91 | 11 |
+| Segmento | O | O |
+| Codigo de barras | 48 posicoes (linha digitavel) | 44 posicoes |
+| Versao arquivo / lote | 080 / 030 | 082 / 042 |
+| NSA no header | nao usa | posicoes 158-163 |
+| Nome do arquivo | G+MMDD+seq | convenio + dia + seq |
+
+O Sicredi exige o codigo do convenio no header (posicoes 033-052): preencha
+SICREDI_CONVENIO, senao a remessa e recusada antes de gerar. O manual do
+Sicredi nao cita GNRE: ele trata de tributo com codigo de barras em geral, e
+so define 44 posicoes para o codigo de barras. Confirme com o Sicredi antes de
+usar em producao.
+
+Se a agencia estiver cadastrada no CISS junto com o posto (ex.: 066311), o
+painel usa os 4 primeiros digitos e avisa na tela.
+
 ## Teste com segmento N
 
 Por padrao o detalhe sai no segmento O, que e o documentado para tributo com

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from . import auth
 from . import brasilnfe as bn
 from . import config as cfg
-from . import db2, itau, nfe, retorno as ret, store
+from . import db2, nfe, remessa as rem, retorno as ret, store
 
 TZ = ZoneInfo("America/Sao_Paulo")
 app = FastAPI(title="Painel GNRE", dependencies=[Depends(auth.exigir_login)])
@@ -201,11 +201,11 @@ def remessa(body: RemessaReq):
         try:
             devolvida = (g or {}).get("pagamento", {}).get("situacao") == "devolvida"
             if g and g.get("em_remessa") and not body.refazer and not devolvida:
-                raise itau.RemessaError(f"ja esta na remessa {g['em_remessa']}")
-            itau.checar(g, dia)
+                raise rem.RemessaError(f"ja esta na remessa {g['em_remessa']}")
+            rem.checar(g, dia)
             grupo = g["nota"].get("grupo") or grupo_de(int(g["nota"].get("idempresa") or 0))
             por_grupo.setdefault(grupo, {})[ident] = g
-        except itau.RemessaError as e:
+        except rem.RemessaError as e:
             recusadas.append({"id": ident, "motivo": str(e)})
 
     if not por_grupo:
@@ -221,12 +221,18 @@ def remessa(body: RemessaReq):
         if aviso:
             avisos.append(aviso)
         teste = any(g.get("ambiente") != 1 for g in guias.values())
-        nome = store.proximo_nome("T" if teste else "G", agora.strftime("%m%d"))
+        banco = str(conta.get("banco") or "")
         try:
-            conteudo, resumo = itau.gerar(guias, conta, dia, agora, nome)
-        except itau.RemessaError as e:
+            nsa = store.proximo_nsa(banco)
+            if rem.modulo(banco) is rem.sicredi and cfg.SICREDI_CONVENIO:
+                nome = store.proximo_nome_sicredi(cfg.SICREDI_CONVENIO, agora)
+            else:
+                nome = store.proximo_nome("T" if teste else "G", agora.strftime("%m%d"))
+            conteudo, resumo = rem.gerar(guias, conta, dia, agora, nome, nsa)
+        except rem.RemessaError as e:
             raise HTTPException(400, f"{grupo}: {e}")
         resumo["grupo"] = grupo
+        avisos.extend(resumo.pop("avisos", []) or [])
         # arquivo de teste nao marca as guias: da para repetir a homologacao quantas vezes precisar
         store.salvar_remessa(resumo["arquivo"], conteudo, [] if resumo["teste"] else list(guias), resumo)
         arquivos.append(resumo)
@@ -298,7 +304,7 @@ def grupos():
 
 
 def _rotulo(c: dict) -> str:
-    return f"Ag {c['agencia']} / {c['conta']}-{c['dac']} - {c['nome']}"
+    return f"{rem.nome_banco(c.get('banco'))} - Ag {c['agencia']} / {c['conta']}-{c['dac']} - {c['nome']}"
 
 
 @app.get("/api/contas")
@@ -327,8 +333,8 @@ def _conta_do_grupo(grupo: str, escolhida: int | None) -> dict:
             raise HTTPException(400, f"conta {escolhida} nao esta entre as contas de '{grupo}'")
         return c
     if not lista:
-        raise HTTPException(400, f"'{grupo}' nao tem conta corrente ativa no banco {cfg.ITAU_IDBANCO} "
-                                 f"em {cfg.SCHEMA}.{cfg.TAB_CONTA}")
+        raise HTTPException(400, f"'{grupo}' nao tem conta corrente ativa nos bancos "
+                                 f"{', '.join(cfg.REMESSA_BANCOS)} em {cfg.SCHEMA}.{cfg.TAB_CONTA}")
     if len(lista) > 1:
         raise HTTPException(400, f"'{grupo}' tem {len(lista)} contas; escolha uma: "
                             + "; ".join(f"{c['id']} = {_rotulo(c)}" for c in lista))

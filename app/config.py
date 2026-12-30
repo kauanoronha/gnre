@@ -72,7 +72,17 @@ ITAU_ENDERECO_RESERVA = {
     "cep": os.getenv("ITAU_CEP", ""),
     "uf": os.getenv("ITAU_UF", ""),
 }
-ITAU_IDBANCO = os.getenv("ITAU_IDBANCO", "341")  # IDBANCO em DBA.CONTA_BANCARIA
+# Bancos cujas contas aparecem para escolha (IDBANCO em DBA.CONTA_BANCARIA)
+REMESSA_BANCOS = [b.strip() for b in os.getenv("REMESSA_BANCOS", "341,748").split(",") if b.strip()]
+ITAU_IDBANCO = os.getenv("ITAU_IDBANCO", "341")
+
+# --- Sicredi (banco 748) ---
+SICREDI_CONVENIO = os.getenv("SICREDI_CONVENIO", "")   # obrigatorio; peca ao gerente
+SICREDI_TIPO_SERVICO = os.getenv("SICREDI_TIPO_SERVICO", "22")
+SICREDI_FORMA_PAGAMENTO = os.getenv("SICREDI_FORMA_PAGAMENTO", "11")
+SICREDI_VERSAO_ARQUIVO = os.getenv("SICREDI_VERSAO_ARQUIVO", "082")
+SICREDI_VERSAO_LOTE = os.getenv("SICREDI_VERSAO_LOTE", "042")
+SICREDI_DENSIDADE = os.getenv("SICREDI_DENSIDADE", "01600")
 # Segmento do detalhe. "O" (padrao) e o documentado para tributo com codigo de
 # barras. "N" e um teste pedido pelo suporte do Itau: nao existe layout de GNRE
 # no Anexo C nem no FEBRABAN, entao usa o registro de GARE-SP ICMS (tributo 05),

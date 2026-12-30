@@ -13,6 +13,7 @@ _lock = threading.Lock()
 _arq = cfg.DATA_DIR / "guias.json"
 _pdf = cfg.DATA_DIR / "pdf"
 _rem = cfg.DATA_DIR / "remessas"
+_nsa = cfg.DATA_DIR / "nsa.json"
 SITUACAO = {1: "gerada", 2: "rejeitada", 3: "processando"}
 
 
@@ -102,3 +103,30 @@ def registrar_pagamentos(mapa: dict[str, dict]) -> int:
         tmp.write_text(json.dumps(todos_, ensure_ascii=False, indent=1), "utf-8")
         tmp.replace(_arq)
     return n
+
+
+def proximo_nsa(banco: str) -> int:
+    """Numero sequencial do arquivo, por banco. O Sicredi exige no header."""
+    with _lock:
+        cfg.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        d = json.loads(_nsa.read_text("utf-8")) if _nsa.exists() else {}
+        n = int(d.get(str(banco), 0)) + 1
+        d[str(banco)] = n
+        _nsa.write_text(json.dumps(d), "utf-8")
+    return n
+
+
+MESES = "123456789OND"
+
+
+def proximo_nome_sicredi(convenio: str, agora) -> str:
+    """CCCCDDSS.REM com convenio de 4+ digitos; CCCDDMSS.REM com 3."""
+    c = "".join(x for x in str(convenio) if x.isdigit())
+    dia = agora.strftime("%d")
+    base = f"{c[:4]}{dia}" if len(c) >= 4 else f"{c.zfill(3)}{dia}{MESES[agora.month - 1]}"
+    existentes = {x.name.upper() for x in _rem.glob("*.REM")} if _rem.exists() else set()
+    for n in range(0, 100):
+        nome = f"{base}{n:02d}.REM"
+        if nome not in existentes:
+            return nome
+    raise RuntimeError(f"mais de 100 remessas no dia com o prefixo {base}")

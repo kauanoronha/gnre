@@ -21,85 +21,8 @@ SEGMENTO = cfg.ITAU_SEGMENTO
 FORMA_PAGAMENTO = cfg.ITAU_FORMA_PAGAMENTO_N if SEGMENTO == "N" else cfg.ITAU_FORMA_PAGAMENTO
 
 
-class RemessaError(RuntimeError):
-    pass
-
-
-# --- formatadores de campo ---------------------------------------------------
-def _dig(v) -> str:
-    return "".join(c for c in str(v if v is not None else "") if c.isdigit())
-
-
-def _alfa(v, n: int) -> str:
-    s = unicodedata.normalize("NFKD", str(v if v is not None else "")).encode("ascii", "ignore").decode()
-    s = "".join(c if 32 <= ord(c) < 127 else " " for c in s).upper()
-    return s[:n].ljust(n)
-
-
-def _num(v, n: int) -> str:
-    return _dig(v)[-n:].zfill(n)
-
-
-def _val(v, n: int) -> str:
-    c = int(round(float(v or 0) * 100))
-    s = str(c)
-    if len(s) > n:
-        raise RemessaError(f"valor {v} nao cabe em {n} posicoes")
-    return s.zfill(n)
-
-
-def _dt(v) -> str:
-    """AAAA-MM-DD (ou ISO com hora) -> DDMMAAAA."""
-    return date.fromisoformat(str(v)[:10]).strftime("%d%m%Y")
-
-
-def _reg(nome: str, *partes: str) -> str:
-    linha = "".join(partes)
-    if len(linha) != 240:
-        raise RemessaError(f"{nome} saiu com {len(linha)} posicoes (esperado 240)")
-    return linha
-
-
-# --- conta debitada ----------------------------------------------------------
-CAMPOS_CONTA = ("cnpj", "nome", "agencia", "conta", "dac")
-
-
-def checar_conta(c: dict) -> dict:
-    falta = [k for k in CAMPOS_CONTA if not str(c.get(k) or "").strip()]
-    if falta:
-        raise RemessaError(f"conta bancaria sem {', '.join(falta)}; corrija o cadastro no CISS")
-    return c
-
-
-# --- validacao da guia -------------------------------------------------------
-def linha48(guia: dict) -> str:
-    """Linha digitavel de 48 digitos, conferida contra o codigo de barras de 44."""
-    r = guia.get("resposta") or {}
-    ld, cb = _dig(r.get("LinhaDigitavel")), _dig(r.get("CodigoBarras"))
-    if len(ld) != 48:
-        if len(cb) == 44:
-            raise RemessaError("guia sem linha digitavel de 48 digitos; consulte a guia de novo na Brasil NFe")
-        raise RemessaError(f"linha digitavel com {len(ld)} digitos (esperado 48)")
-    if cb and "".join(ld[i * 12:i * 12 + 11] for i in range(4)) != cb:
-        raise RemessaError("linha digitavel nao confere com o codigo de barras da guia")
-    return ld
-
-
-def checar(guia: dict | None, dia_pgto: str) -> None:
-    if not guia:
-        raise RemessaError("guia ainda nao gerada")
-    if guia.get("situacao") != "gerada":
-        raise RemessaError(f"guia esta '{guia.get('situacao')}'; so entra na remessa a guia gerada")
-    if guia.get("ambiente") != 1 and not cfg.ITAU_PERMITIR_HOMOLOGACAO:
-        raise RemessaError("guia de homologacao nao pode ser paga")
-    r = guia.get("resposta") or {}
-    if not float(r.get("Valor") or 0) > 0:
-        raise RemessaError("guia sem valor")
-    limite = str(r.get("DataLimitePagamento") or r.get("DataVencimento") or "")[:10]
-    if limite and limite < dia_pgto and guia.get("ambiente") == 1:
-        raise RemessaError(f"guia venceu em {limite[8:10]}/{limite[5:7]}/{limite[:4]}; gere uma guia nova antes de pagar")
-    linha48(guia)
-
+from .cnab import (RemessaError, alfa as _alfa, barras44, checar, checar_conta,  # noqa: F401
+                   dig as _dig, dt as _dt, linha48, num as _num, reg as _reg, val as _val)
 
 # --- montagem ----------------------------------------------------------------
 def _header_arquivo(c: dict, agora: datetime) -> str:
@@ -230,6 +153,7 @@ def gerar(guias: dict[str, dict], conta: dict, dia_pgto: str, agora: datetime,
 
     resumo = {
         "arquivo": nome,
+        "banco": BANCO, "nome_banco": "ITAU", "avisos": [],
         "segmento": SEGMENTO,
         "forma_pagamento": FORMA_PAGAMENTO,
         "teste": any(g.get("ambiente") != 1 for g in guias.values()),

@@ -483,7 +483,7 @@ function renderRemessa(r) {
   h += `Pagamento em ${dmy(r.data_pagamento)}, ${r.qtd} ${r.qtd > 1 ? 'guias' : 'guia'}, <b>${brl(r.total)}</b>`;
   h += r.arquivos.map(a => `<div class="arq"><b>${esc(a.arquivo)}</b>
       <a href="/api/remessa/${encodeURIComponent(a.arquivo)}" download><button type="button">Baixar</button></a>
-      <div class="sub">${esc(a.grupo)} &nbsp; ag ${esc(a.conta.agencia)} / ${esc(a.conta.conta)}-${esc(a.conta.dac)} &nbsp; ${esc(a.conta.nome)} &nbsp; ${a.qtd} ${a.qtd > 1 ? 'guias' : 'guia'} &nbsp; ${brl(a.total)}</div>
+      <div class="sub">${esc(a.grupo)} &nbsp; ${esc(a.nome_banco || '')} ag ${esc(a.conta.agencia)} / ${esc(a.conta.conta)}-${esc(a.conta.dac)} &nbsp; ${esc(a.conta.nome)} &nbsp; ${a.qtd} ${a.qtd > 1 ? 'guias' : 'guia'} &nbsp; ${brl(a.total)}</div>
     </div>`).join('');
   (r.avisos || []).forEach(a => { h += `<div class="motivo">${esc(a)}</div>`; });
   if (r.recusadas.length) h += `<div class="motivo">Fora da remessa: ${r.recusadas.map(x => `${esc(x.id)} — ${esc(x.motivo)}`).join('; ')}</div>`;

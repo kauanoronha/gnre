@@ -144,13 +144,14 @@ def difal_eaf(ids: list[int]) -> dict[tuple[int, int], float]:
 
 def contas_bancarias(empresas: list[int] | None = None) -> list[dict]:
     """Contas correntes ativas do banco da remessa, de DBA.CONTA_BANCARIA."""
-    where = [f"IDBANCO = {int(cfg.ITAU_IDBANCO)}", "COALESCE(FLAGINATIVO,'F') = 'F'",
+    bancos = ",".join(str(int(b)) for b in cfg.REMESSA_BANCOS)
+    where = [f"IDBANCO IN ({bancos})", "COALESCE(FLAGINATIVO,'F') = 'F'",
              "COALESCE(TIPOCTABANCARIA,'C') = 'C'"]
     if empresas:
         where.append(f"IDEMPRESATITULAR IN ({','.join(str(int(e)) for e in empresas)})")
     linhas = query(
         "SELECT IDCTABANCARIA, IDBANCO, AGENCIA, DIGITOAGENCIA, NUMCTABANCARIA, DIGITOCONTABANCARIA, "
-        "TITULARCTABANCARIA, CNPJCPFTITULARCTABANCARIA, IDEMPRESATITULAR "
+        "TITULARCTABANCARIA, CNPJCPFTITULARCTABANCARIA, IDEMPRESATITULAR, POSTO "
         f"FROM {cfg.SCHEMA}.{cfg.TAB_CONTA} WHERE {' AND '.join(where)} "
         "ORDER BY IDEMPRESATITULAR, IDCTABANCARIA"
     )
@@ -160,6 +161,7 @@ def contas_bancarias(empresas: list[int] | None = None) -> list[dict]:
         out.append({
             "id": int(r["IDCTABANCARIA"]), "banco": int(r["IDBANCO"]),
             "agencia": lim("AGENCIA"), "conta": lim("NUMCTABANCARIA"), "dac": lim("DIGITOCONTABANCARIA"),
+            "dac_agencia": lim("DIGITOAGENCIA"), "posto": lim("POSTO"),
             "nome": lim("TITULARCTABANCARIA"), "cnpj": lim("CNPJCPFTITULARCTABANCARIA"),
             "idempresa": int(r["IDEMPRESATITULAR"]) if r.get("IDEMPRESATITULAR") is not None else None,
         })
